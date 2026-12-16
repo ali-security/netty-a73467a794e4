@@ -1794,4 +1794,22 @@ public class HttpRequestDecoderTest {
         }
     }
 
+    @Test
+    public void testMultipleContentLengthHeadersHttp10() {
+        for (String version : new String[] { "HTTP/1.0", "HTTP/0.9" }) {
+            for (boolean sameValue : new boolean[] { false, true }) {
+                EmbeddedChannel channel = new EmbeddedChannel(new HttpRequestDecoder());
+                String requestStr = "PUT /some/path " + version + "\r\n" +
+                        "Content-Length: 1\r\n" +
+                        "Content-Length: " + (sameValue ? "1" : "2") + "\r\n\r\n" +
+                        "ab";
+                assertTrue(channel.writeInbound(Unpooled.copiedBuffer(requestStr, CharsetUtil.US_ASCII)));
+                HttpRequest request = channel.readInbound();
+                assertTrue(version, request.decoderResult().isFailure());
+                assertThat(request.decoderResult().cause(), instanceOf(IllegalArgumentException.class));
+                assertNull(channel.readInbound());
+                assertFalse(channel.finish());
+            }
+        }
+    }
 }
