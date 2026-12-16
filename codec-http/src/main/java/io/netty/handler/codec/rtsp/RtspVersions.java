@@ -38,12 +38,15 @@ public final class RtspVersions {
             throw new NullPointerException("text");
         }
 
-        text = text.trim().toUpperCase();
-        if ("RTSP/1.0".equals(text)) {
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException("text must not be empty");
+        }
+        String upper = text.toUpperCase();
+        if ("RTSP/1.0".equals(upper)) {
             return RTSP_1_0;
         }
 
-        return new HttpVersion(text, true);
+        return new HttpVersion(upper, true);
     }
 
     private RtspVersions() {
