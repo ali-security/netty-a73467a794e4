@@ -48,8 +48,11 @@ import io.netty.buffer.Unpooled;
  */
 public class SpdyFrameDecoder {
 
+    static final int DEFAULT_MAX_NUM_SETTINGS = 64;
+
     private final int spdyVersion;
     private final int maxChunkSize;
+    private final int maxNumSettings;
 
     private final SpdyFrameDecoderDelegate delegate;
 
@@ -91,6 +94,14 @@ public class SpdyFrameDecoder {
      * Creates a new instance with the specified parameters.
      */
     public SpdyFrameDecoder(SpdyVersion spdyVersion, SpdyFrameDecoderDelegate delegate, int maxChunkSize) {
+        this(spdyVersion, delegate, maxChunkSize, DEFAULT_MAX_NUM_SETTINGS);
+    }
+
+    /**
+     * Creates a new instance with the specified parameters.
+     */
+    public SpdyFrameDecoder(SpdyVersion spdyVersion, SpdyFrameDecoderDelegate delegate,
+                            int maxChunkSize, int maxNumSettings) {
         if (spdyVersion == null) {
             throw new NullPointerException("spdyVersion");
         }
@@ -101,6 +112,7 @@ public class SpdyFrameDecoder {
         this.spdyVersion = spdyVersion.getVersion();
         this.delegate = delegate;
         this.maxChunkSize = maxChunkSize;
+        this.maxNumSettings = checkPositive(maxNumSettings, "maxNumSettings");
         state = State.READ_COMMON_HEADER;
     }
 
@@ -255,6 +267,10 @@ public class SpdyFrameDecoder {
                     if ((length & 0x07) != 0 || length >> 3 != numSettings) {
                         state = State.FRAME_ERROR;
                         delegate.readFrameError("Invalid SETTINGS Frame");
+                    } else if (numSettings > maxNumSettings) {
+                        state = State.FRAME_ERROR;
+                        delegate.readFrameError("Invalid SETTINGS Frame (allowed number of settings exceeded: "
+                                + numSettings + " > " + maxNumSettings + ')');
                     } else {
                         state = State.READ_SETTING;
                         delegate.readSettingsFrame(clear);
